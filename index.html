@@ -883,6 +883,84 @@ async function guiModel(fr,id){
   fr.contentWindow.postMessage({t:'tqc-model-data',id,meta,bin},'*',Object.values(bin));
 }
 </script>
+<script>
+// ===== Phòng bạn bè: kết nối thẳng giữa các máy (PeerJS), vào bằng mã 6 số =====
+(()=>{
+const THU_VIEN='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js',TOI_DA=4,TIEN_TO='tqcdefense-';
+let peer=null,ketNoi=[],ds=[],ma='',chu=false,bao='',hen=null;
+const bang=document.createElement('div');
+bang.hidden=true;
+bang.style.cssText='position:fixed;inset:0;z-index:45;background:#000c;display:flex;align-items:center;justify-content:center';
+const an=()=>bang.style.display=bang.hidden?'none':'flex';
+const nut='display:block;position:static;width:100%;height:auto;margin-top:10px;padding:12px;border-radius:8px;border:2px solid #b08a4a;background:#4a3322;color:#fff2c8;font:700 15px system-ui,sans-serif';
+function ve(){
+  const hop=document.createElement('div');
+  hop.style.cssText='width:min(86vw,330px);padding:16px;border-radius:12px;border:2px solid #b08a4a;background:#2b1d12;color:#ffe29a;text-align:center;font:15px system-ui,sans-serif';
+  const them=(tag,chu_,css)=>{const e=document.createElement(tag);e.textContent=chu_;if(css)e.style.cssText=css;hop.appendChild(e);return e};
+  them('b','👥 Phòng bạn bè','font-size:18px');
+  if(bao)them('div',bao,'margin-top:8px;color:#ffb09a');
+  if(!peer){
+    them('button','Tạo phòng',nut).onclick=taoPhong;
+    const o=them('input','','display:block;box-sizing:border-box;width:100%;margin-top:14px;padding:12px;border-radius:8px;border:2px solid #6e5226;background:#1b120b;color:#fff;font-size:20px;text-align:center');
+    o.inputMode='numeric';o.maxLength=6;o.placeholder='Nhập mã phòng';
+    them('button','Vào phòng',nut).onclick=()=>vaoPhong(o.value.trim());
+  }else if(ds.length){
+    them('div','Mã phòng: '+ma,'margin-top:10px;font-size:26px;font-weight:800;user-select:text');
+    for(let i=0;i<TOI_DA;i++)them('div',ds[i]?ds[i]+(i===0?' (chủ phòng)':''):'— trống —','margin-top:6px;padding:8px;border:1px solid #6e5226;border-radius:8px');
+  }
+  if(peer)them('button','Rời phòng',nut).onclick=()=>{roi('');};
+  them('button','Đóng',nut).onclick=()=>{bang.hidden=true;an()};
+  bang.replaceChildren(hop);
+}
+function roi(ly){clearTimeout(hen);const p=peer;peer=null;ketNoi=[];ds=[];ma='';chu=false;bao=ly;if(p)p.destroy();ve()}
+function thuVien(){return window.Peer?Promise.resolve():new Promise((ok,loi)=>{const s=document.createElement('script');s.src=THU_VIEN;s.onload=ok;s.onerror=()=>{s.remove();loi()};document.head.appendChild(s)})}
+async function moPeer(id){
+  bao='Đang kết nối…';ve();
+  try{await thuVien()}catch(e){bao='Không tải được phần kết nối, kiểm tra mạng';ve();return false}
+  peer=id?new Peer(id):new Peer();ve();
+  hen=setTimeout(()=>roi('Không kết nối được, hãy thử lại'),15000);
+  return true;
+}
+const phat=()=>{ds=[TEN,...ketNoi.map(c=>c.ten)];for(const c of ketNoi)c.send({t:'ds',ds});ve()};
+async function taoPhong(){
+  const so=String(100000+Math.random()*900000|0);
+  if(!await moPeer(TIEN_TO+so))return;
+  const p=peer;chu=true;
+  p.on('open',()=>{clearTimeout(hen);ma=so;bao='';phat()});
+  p.on('connection',c=>{
+    c.on('data',d=>{
+      if(peer!==p||!d||d.t!=='vao'||c.ten)return;
+      const ten=String(d.ten||'').slice(0,14).trim();
+      const loi=!ten?'Thiếu tên nhân vật':ketNoi.length>=TOI_DA-1?'Phòng đã đầy':[TEN,...ketNoi.map(x=>x.ten)].some(x=>chuanTen(x)===chuanTen(ten))?'Trùng tên với người trong phòng':'';
+      if(loi){c.send({t:'loi',loi});return}
+      c.ten=ten;ketNoi.push(c);phat();
+    });
+    c.on('close',()=>{if(peer===p&&ketNoi.includes(c)){ketNoi=ketNoi.filter(x=>x!==c);phat()}});
+  });
+  p.on('error',e=>{if(peer===p)roi(e.type==='unavailable-id'?'Mã bị trùng, hãy tạo lại':'Lỗi kết nối')});
+}
+async function vaoPhong(so){
+  if(!/^\d{6}$/.test(so)){bao='Mã phòng gồm 6 số';ve();return}
+  if(!await moPeer())return;
+  const p=peer;
+  p.on('open',()=>{const c=p.connect(TIEN_TO+so,{reliable:true});
+    c.on('open',()=>c.send({t:'vao',ten:TEN}));
+    c.on('data',d=>{if(peer!==p||!d)return;
+      if(d.t==='loi')return roi(String(d.loi).slice(0,60));
+      if(d.t==='ds'&&Array.isArray(d.ds)){clearTimeout(hen);ma=so;bao='';ds=d.ds.slice(0,TOI_DA).map(x=>String(x).slice(0,14));ve()}});
+    c.on('close',()=>{if(peer===p)roi('Chủ phòng đã rời')});
+  });
+  p.on('error',e=>{if(peer===p)roi(e.type==='peer-unavailable'?'Không tìm thấy phòng':'Lỗi kết nối')});
+}
+const mo=document.createElement('button');
+mo.textContent='👥 Phòng bạn bè';
+mo.style.cssText='left:25%;top:80.5%;width:50%;height:4.8%;border-radius:10px;border:2px solid #d8b56a;background:#2b1d12;color:#ffe29a;font:700 15px system-ui,sans-serif';
+mo.onclick=e=>{e.stopPropagation();if(!TEN){toast('Hãy đặt tên nhân vật trước');return}bang.hidden=false;an();bao='';ve()};
+bang.onclick=e=>e.stopPropagation();
+document.querySelector('[data-a="bxh"]').after(mo);
+an();document.body.appendChild(bang);
+})();
+</script>
 </body>
 </html><script src="d2.js"></script>
 <script src="d3.js"></script>
