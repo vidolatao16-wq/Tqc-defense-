@@ -762,7 +762,7 @@ window.addEventListener('message',e=>{
   const fr=document.querySelector('#battle iframe');if(!fr||e.source!==fr.contentWindow||!e.data)return;
   if(e.data.t==='cq-ready'){
     const bots=dsBot().map(b=>b.ten||b);while(bots.length<24)bots.push(rnd(BOT).ten);
-    fr.contentWindow.postMessage({t:'cq-init',khach:!!window.banBe?.ma(),ban:window.banBe?.tenKhach()||[],atk:tuongPvp()?.atk,ten:TEN,bots},'*');
+    fr.contentWindow.postMessage({t:'cq-init',mau:[...document.querySelectorAll('script[id^="pv"]')].map(x=>x.textContent),linh:['00','01','02','10','11','12'].map(k=>document.getElementById('cql'+k).textContent),top:Math.random()<.5?(Math.random()*2|0):-1,tenTop:chuanTen(TEN)===chuanTen(BXH[0][0])?BXH[0][0]+' 2':BXH[0][0],khach:!!window.banBe?.ma(),ban:window.banBe?.tenKhach()||[],atk:tuongPvp()?.atk,ten:TEN,bots},'*');
   }else if(e.data.t==='tqc-pvp-kq'){tinhDiem(e.data.kq)
   }else if(e.data.t==='tqc-pvp-ready'&&window.pvpBan){
     tranPvp=false;fr.contentWindow.postMessage({t:'tqc-pvp-init',ben:window.pvpBan.map(x=>({...x})),diem:{thang:0,thua:0}},'*');
@@ -1012,6 +1012,7 @@ bang.addEventListener('click',e=>{if(e.target.dataset.k==='tim')vao(maNhap)});
 </html><script src="d2.js"></script>
 <script src="d3.js"></script>
 <script src="dcq.js"></script>
+<script src="dlinh.js"></script>
 
 <script>let KHO_CHUNG;function khoChung(){return KHO_CHUNG||(KHO_CHUNG=document.getElementById('kho-chung').textContent.split('\n'))}</script>
 
