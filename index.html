@@ -149,6 +149,7 @@ button:active{background:#fff3}
 <button data-a="close" aria-label="Đóng" style="left:87.71%;top:34.07%;width:6.46%;height:3.63%"></button>
 <button data-a="dungeon" aria-label="Phó bản" style="left:29.38%;top:44.50%;width:41.32%;height:15.22%"></button>
 <button data-a="solo" aria-label="PvP Solo 1vs1" style="left:29.38%;top:59.95%;width:41.32%;height:15.22%"></button>
+<button data-a="chienquoc" style="left:25%;top:80.5%;width:50%;height:4.8%;border-radius:10px;border:2px solid #d8b56a;background:#5a1f14;color:#ffe29a;font:700 16px system-ui,sans-serif">⚔ Chiến Quốc</button>
 <button data-a="bxh" aria-label="Bảng xếp hạng" style="left:5.5%;top:33.2%;width:10%;height:5.6%;font-size:24px;border-radius:50%;background:#2b1d12;border:2px solid #d8b56a">🏆</button>
 </main>
 <main id="dungeon" class="screen" hidden>
@@ -444,6 +445,7 @@ document.addEventListener('click',e=>{
   if(a==='upgrade'){nangCap(['Vật Công','Pháp Công','Cường Công','Hội Công','Bạc','Chiến Công','Lợi Tức'].indexOf(b.getAttribute('aria-label').replace('Nâng cấp ','')));return}
   if(a==='tech'||a==='kback'){$('lobby').hidden=a==='tech';$('tech').hidden=a==='kback';return}
   if(a==='recruit'||a==='rback'){$('lobby').hidden=a==='recruit';$('recruit').hidden=a==='rback';return}
+  if(a==='chienquoc'){if(!HOST){toast('Chủ phòng chọn chế độ');return}SEL.mode='Chiến Quốc';SEL.stage='';$('modes').hidden=true;$('lobby').hidden=false;veLobby();return}
   if(a==='bxh'){moBXH();return}
   if(a==='solo'){if(window.banBe?.coBan()){window.banBe.chonPvp();return}window.pvpBan=null;if(!Object.keys(SH).some(i=>TUONG[i]&&SH[i]>0)){toast('Hãy chiêu mộ tướng trước');return}window.dangSolo=true;$('battle').hidden=false;$('battle').querySelector('iframe').removeAttribute('srcdoc');loadMap('vo-dai');return}
   if(a==='dungeon'||a==='dclose'){$('modes').hidden=a==='dungeon';$('dungeon').hidden=a==='dclose';return}
@@ -456,6 +458,7 @@ document.addEventListener('click',e=>{
   if(a==='ready'){
     if(!HOST)return toast('Đã sẵn sàng');
     if(!SEL.mode)return toast('Hãy chọn chế độ chơi');
+    if(SEL.mode==='Chiến Quốc'){if(!tuongPvp())return toast('Hãy chiêu mộ tướng trước');window.banBe?.batDau('chien-quoc');$('battle').hidden=false;$('battle').querySelector('iframe').removeAttribute('srcdoc');loadMap('chien-quoc');return}
     if(SEL.mode==='PvP Solo'){window.banBe.dauPvp();return}
     const map=SEL.mode==='Phó bản'?{'Hoàng Cân Loạn':'hoang-can-loan','Ty Thủy Quan':'ty-thuy-quan','Hổ Lao Quan':'ho-lao-quan','Hạ Bì':'ha-bi','Quan Độ':'quan-do','Trận Trường Bản':'truong-ban','Xích Bích':'xich-bich','Hợp Phì - Tiêu Dao Tân':'hop-phi','Định Quân Sơn':'dinh-quan-son','Phàn Thành - Tương Dương':'phan-thanh','Di Lăng':'di-lang','Nhai Đình':'nhai-dinh','Thạch Đình':'thach-dinh','Ngũ Trượng Nguyên':'ngu-truong','Diệt Thục':'diet-thuc','Diệt Ngô':'diet-ngo','Diệt Ngụy':'diet-nguy','Giới Kiều':'gioi-kieu'}[SEL.stage]:null;
     if(map){window.banBe?.batDau(map);batDauTran();$('battle').hidden=false;$('battle').querySelector('iframe').removeAttribute('srcdoc');loadMap(map);return}
@@ -757,7 +760,10 @@ $('battle').appendChild(n)}
 // Bản đồ chạy trong iframe, hỏi danh sách tướng đang có và báo phần thưởng qua postMessage.
 window.addEventListener('message',e=>{
   const fr=document.querySelector('#battle iframe');if(!fr||e.source!==fr.contentWindow||!e.data)return;
-  if(e.data.t==='tqc-pvp-kq'){tinhDiem(e.data.kq)
+  if(e.data.t==='cq-ready'){
+    const bots=dsBot().map(b=>b.ten||b);while(bots.length<24)bots.push(rnd(BOT).ten);
+    fr.contentWindow.postMessage({t:'cq-init',khach:!!window.banBe?.ma(),ban:window.banBe?.tenKhach()||[],atk:tuongPvp()?.atk,ten:TEN,bots},'*');
+  }else if(e.data.t==='tqc-pvp-kq'){tinhDiem(e.data.kq)
   }else if(e.data.t==='tqc-pvp-ready'&&window.pvpBan){
     tranPvp=false;fr.contentWindow.postMessage({t:'tqc-pvp-init',ben:window.pvpBan.map(x=>({...x})),diem:{thang:0,thua:0}},'*');
   }else if(e.data.t==='tqc-pvp-ready'){
@@ -922,6 +928,7 @@ async function moChu(){
         if(loi){c.send({t:'loi',loi});return}
         c.o=MEM[i]={ban:true,ten,vi:i+1,so:-(i+1),san:false,kn:c};khach.push(c);veThanhVien();toast(ten+' đã vào phòng');gui();
       }else if(d.t==='san'&&c.o){c.o.san=!!d.v;veThanhVien();gui()}
+      else if(d.t==='cqlenh'&&c.o)khung()?.postMessage({t:'cq-lenh',ten:c.o.ten,x:+d.x,z:+d.z},'*');
       else if(d.t==='pvp'&&c.o&&choPvp===c)ghepPvp(c,d.f);
     });
     c.on('close',()=>{if(peer!==p||!khach.includes(c))return;khach=khach.filter(x=>x!==c);
@@ -957,6 +964,7 @@ async function vao(ma){
         if(moi){daSan=false;bang.style.display='none';for(const id of ['modes','dungeon'])$(id).hidden=true;$('lobby').hidden=false;toast('Đã vào phòng '+ma+' · bấm Sẵn sàng')}
         veLobby();veThanhVien();$('lbReady').textContent=daSan?'HỦY SẴN SÀNG':'SẴN SÀNG';
       }else if(d.t==='ai'&&chuKn){datSan(false);if($('battle').hidden)vaoAi(chu_(d.map,30))}
+      else if(d.t==='cqs')khung()?.postMessage({t:'cq-snap',s:d.s},'*');
       else if(d.t==='hoiPvp'){const f=tuongPvp();c.send({t:'pvp',f});if(!f)toast('Hãy chiêu mộ tướng trước khi đấu PvP')}
       else if(d.t==='dau'&&Array.isArray(d.ben)){datSan(false);if($('battle').hidden)vaoVoDai(d.ben)}
     });
@@ -975,8 +983,12 @@ function ghepPvp(c,f){
   if(!$('pv'+b.id))return toast('Không đọc được tướng của bạn bè');
   c.send({t:'dau',ben:[b,a]});c.o.san=false;gui();vaoVoDai([a,b]);
 }
+const khung=()=>$('battle').hidden?null:$('battle').querySelector('iframe').contentWindow;
+addEventListener('message',e=>{const d=e.data;if(!d||e.source!==khung())return;
+  if(d.t==='cq-snap'&&vaiTro==='chu')for(const c of khach)c.send({t:'cqs',s:d.s});
+  else if(d.t==='cq-lenh'&&chuKn)chuKn.send({t:'cqlenh',x:d.x,z:d.z})});
 window.banBe={
-  coBan,ma:()=>maPhong,tt:()=>tt,nhap:()=>maNhap,
+  coBan,ma:()=>maPhong,tenKhach:()=>khach.map(c=>c.o.ten),tt:()=>tt,nhap:()=>maNhap,
   batDau(map){for(const c of khach){c.send({t:'ai',map});c.o.san=false}veThanhVien()},
   chonPvp(){if(vaiTro==='khach'){toast('Chủ phòng chọn chế độ');return}
     SEL.mode='PvP Solo';SEL.stage='';$('modes').hidden=true;$('lobby').hidden=false;veLobby()},
@@ -999,6 +1011,7 @@ bang.addEventListener('click',e=>{if(e.target.dataset.k==='tim')vao(maNhap)});
 </body>
 </html><script src="d2.js"></script>
 <script src="d3.js"></script>
+<script src="dcq.js"></script>
 
 <script>let KHO_CHUNG;function khoChung(){return KHO_CHUNG||(KHO_CHUNG=document.getElementById('kho-chung').textContent.split('\n'))}</script>
 
